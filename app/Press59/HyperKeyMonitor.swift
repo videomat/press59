@@ -598,8 +598,8 @@ final class HyperKeyMonitor: ObservableObject {
             return false
         }
         let switchable = windows.filter(Self.isSwitchable)
-        // Menu selection is scoped to Chromium browsers, whose final Window-menu
-        // group lists browser windows rather than native document tabs.
+        // Menu selection is scoped to browsers (see `menuSwitchedBrowsers`), whose final
+        // Window-menu group lists browser windows rather than native document tabs.
         if selectNextWindowFromMenu(of: appElement) { return true }
         var focused: CFTypeRef?
         AXUIElementCopyAttributeValue(appElement, kAXFocusedWindowAttribute as CFString, &focused)
@@ -614,6 +614,14 @@ final class HyperKeyMonitor: ObservableObject {
         rememberedWindows[bundleID] = RememberedWindow(pid: app.processIdentifier, window: next, menuItem: nil)
         return true
     }
+
+    /// The browsers whose windows are switched through their Window menu, which also lists the
+    /// windows on other Spaces. Each is checked by hand: an app's last menu group can hold
+    /// something other than its windows.
+    private static let menuSwitchedBrowsers: Set<String> = [
+        "com.apple.Safari", "com.brave.Browser", "com.google.Chrome",
+        "com.microsoft.edgemac", "org.mozilla.firefox",
+    ]
 
     /// Standard Window menus put the checked current window and the other window
     /// entries in one group, separated from commands such as Minimize and Zoom.
@@ -645,13 +653,13 @@ final class HyperKeyMonitor: ObservableObject {
         var pid: pid_t = 0
         guard AXUIElementGetPid(application, &pid) == .success,
               let bundleID = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier,
-              ["com.brave.Browser", "com.google.Chrome"].contains(bundleID) else { return nil }
+              Self.menuSwitchedBrowsers.contains(bundleID) else { return nil }
         guard let bar = attribute(application, kAXMenuBarAttribute),
               CFGetTypeID(bar) == AXUIElementGetTypeID() else {
             Self.windowLog.debug("Window menu unavailable: no menu bar")
             return nil
         }
-        // Deliberately support the English Chromium menu layout only.
+        // Deliberately support the English menu layout only.
         // Unknown/localized layouts use AX windows instead of guessing menu commands.
         guard let heading = children(bar as! AXUIElement).first(where: {
             attribute($0, kAXTitleAttribute) as? String == "Window"
