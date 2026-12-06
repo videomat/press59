@@ -12,6 +12,9 @@ Press59 is a small, free menu bar app for macOS that turns Caps Lock into an app
 
 - **One key per app.** Caps Lock + a letter or number opens the app, or brings it forward if it's already running.
 - **Press again to hide.** The same shortcut hides the app when it's already in front (optional).
+- **Hold to switch windows.** Hold Caps Lock and an app's letter for 0.35 seconds to switch to its next window once. Release the letter and hold it again to switch again.
+- **Cross-workspace switching.** Press59 can use the English Window menu in Chrome and Brave. Other apps and menu languages use the windows macOS exposes on the current workspace.
+- **Return to your last window.** When switching apps with Press59, returning to an app restores the window you last used, when macOS exposes that window. Window memory lasts while Press59 and that app are running.
 - **Caps Lock still works.** Tap it on its own to turn capitals on or off.
 - **A Hyper key for everything else.** Keys without an app are sent as ⌃⌥⇧⌘ + key, so you can use Caps Lock as a modifier in Raycast, Keyboard Maestro, window managers and app shortcuts.
 - **Nothing leaks through.** Shortcuts are caught before any app sees them, so no stray letter gets typed.
