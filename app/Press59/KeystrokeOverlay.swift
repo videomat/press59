@@ -5,6 +5,9 @@ import SwiftUI
 enum Keystroke {
     /// Hyper + `key` opened `appURL`, or hid it.
     case app(key: String, appURL: URL, hid: Bool)
+    /// Hyper + `key`, held with `appURL` in front, went to the app's next window. `opened` if the
+    /// same press opened the app first, which was an `.app` of its own.
+    case nextWindow(key: String, appURL: URL, opened: Bool)
     /// Hyper + an arrow or Return moved the front window to `position`.
     case window(WindowKey, WindowPosition)
     /// Hyper + `key` was sent on as ⌃⌥⇧⌘ + key.
@@ -103,7 +106,7 @@ struct KeystrokeView: View {
 
     private var key: String {
         switch keystroke {
-        case let .app(key, _, _): key.uppercased()
+        case let .app(key, _, _), let .nextWindow(key, _, _): key.uppercased()
         case let .window(windowKey, _): windowKey.symbol
         case let .hyper(key): key
         case .settings: HyperKeyState.settingsKey
@@ -119,6 +122,13 @@ struct KeystrokeView: View {
                     .frame(width: 28, height: 28)
                 Text(hid ? "Hide \(AppBinding.name(of: appURL))" : AppBinding.name(of: appURL))
                     .lineLimit(1)
+            }
+        case let .nextWindow(_, appURL, _):
+            HStack(spacing: 8) {
+                Image(nsImage: AppIconCache.icon(for: appURL, pointSize: 28))
+                    .resizable()
+                    .frame(width: 28, height: 28)
+                Text("Next window")
             }
         case let .window(_, position):
             Label(position.name, systemImage: "macwindow")

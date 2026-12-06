@@ -22,6 +22,10 @@ final class UsageStore: ObservableObject {
         let event: UsageEvent
         switch keystroke {
         case let .app(_, appURL, _): event = .app(appURL)
+        case let .nextWindow(_, appURL, opened):
+            // Opening the app was counted already: one hold is one use of it.
+            if opened { return }
+            event = .app(appURL)
         case .window: event = .windowMove
         case .hyper: event = .hyperKey
         case .settings: return
