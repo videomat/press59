@@ -12,6 +12,9 @@ if [[ "${1:-}" == "preview" ]]; then
   branch="preview"
 fi
 
+# On another Cloudflare account this would create a second "press59" site there.
+./scripts/check-cloudflare
+
 # The functions write columns that new migrations add, so apply them before the code goes out.
 npx --yes wrangler@4 d1 migrations apply press59-analytics --remote
 

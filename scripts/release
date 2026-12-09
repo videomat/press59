@@ -43,6 +43,9 @@ if ! command -v npx >/dev/null 2>&1; then
     exit 1
 fi
 
+# First, before the slow checks: the upload at the end would fail on another Cloudflare account.
+./scripts/check-cloudflare
+
 if [[ "$(git branch --show-current)" != "main" ]]; then
     print "Releasing must run on main."
     exit 1

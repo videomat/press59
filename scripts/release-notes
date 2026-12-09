@@ -41,6 +41,8 @@ if ! command -v npx >/dev/null 2>&1; then
     exit 1
 fi
 
+./scripts/check-cloudflare
+
 staging_root="$(mktemp -d "${TMPDIR:-/tmp}/press59-notes.XXXXXX")"
 trap '/bin/rm -rf -- "$staging_root"' EXIT
 manifest_path="$staging_root/latest.json"

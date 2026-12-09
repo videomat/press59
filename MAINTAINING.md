@@ -86,7 +86,7 @@ Test that DMG: install it, grant Accessibility, and try your shortcuts. If it's 
 ./scripts/release
 ```
 
-`release` checks the DMG is the unchanged file `package` built from the current commit, adds the release notes to `latest.json`, uploads the DMG and then `latest.json` to R2, tags `v<version>`, and pushes `main` and the tag when there's a remote. The site switches to the new version as soon as `latest.json` is uploaded. Paste the same notes into the GitHub release for the tag.
+`release` checks that Wrangler is signed in to the Cloudflare account with the releases bucket (`./scripts/check-cloudflare`, which `release-notes` and `deploy-web` run too), checks the DMG is the unchanged file `package` built from the current commit, adds the release notes to `latest.json`, uploads the DMG and then `latest.json` to R2, tags `v<version>`, and pushes `main` and the tag when there's a remote. The site switches to the new version as soon as `latest.json` is uploaded. Paste the same notes into the GitHub release for the tag.
 
 To fix the notes of the live release, edit its file, commit it and run `./scripts/release-notes`. It replaces only the notes in the live `latest.json`, so the DMG and its signature stay as they are.
 

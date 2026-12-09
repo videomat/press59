@@ -1,0 +1,33 @@
+#!/bin/zsh
+# Checks that Wrangler is signed in to the Cloudflare account that holds Press59, before a script
+# uploads anything: with several accounts it's easy to be signed in to another one. The account is
+# known by its releases bucket, so no account ID has to live in the repo.
+# Usage: ./scripts/check-cloudflare
+
+set -euo pipefail
+
+bucket="press59-releases"
+
+wrangler() {
+    npx --yes wrangler@4 "$@"
+}
+
+if ! command -v npx >/dev/null 2>&1; then
+    print "Node.js is required to reach Cloudflare with Wrangler."
+    exit 1
+fi
+
+print "Checking the Cloudflare account..."
+if wrangler r2 bucket info "$bucket" >/dev/null 2>&1; then
+    exit 0
+fi
+
+print "Wrangler can't see the R2 bucket $bucket, so it's signed in to the wrong Cloudflare account,"
+print "or to none. It's signed in as:"
+print
+# The email and the accounts, without the banner and the token's permissions.
+wrangler whoami 2>&1 | awk '/Token Permissions/ { exit } /logged in|not authenticated/ { shown = 1 } shown && !/Credentials are stored/' || true
+print
+print "Sign in to the account with Press59, then run this again:"
+print "  npx wrangler@4 logout && npx wrangler@4 login"
+exit 1
