@@ -13,6 +13,9 @@ enum Keystroke {
     /// Hyper + `key` was sent on as ⌃⌥⇧⌘ + key.
     case hyper(key: String)
     case settings
+    /// Caps Lock was pressed while a password field, in `appName` if known, keeps the keyboard
+    /// from Press59.
+    case paused(appName: String?)
 
     /// Hyper + a key without a shortcut, or nil for keys not worth showing (e.g. a lone modifier).
     static func hyper(character: String?, keyCode: Int64?) -> Keystroke? {
@@ -36,6 +39,8 @@ enum Keystroke {
 final class KeystrokeOverlayController {
     /// How long a shortcut stays on screen after it's pressed.
     private static let shownFor: TimeInterval = 1.4
+    /// The paused notice stays longer: it's a sentence to read, and it explains a key that did nothing.
+    private static let pausedShownFor: TimeInterval = 4
 
     private var panel: NSPanel?
     /// Counts shortcuts shown, so a fade-out started for an earlier one doesn't hide a newer one.
@@ -59,7 +64,9 @@ final class KeystrokeOverlayController {
             panel.animator().alphaValue = 1
         }
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.shownFor) { [weak self] in
+        var shownFor = Self.shownFor
+        if case .paused = keystroke { shownFor = Self.pausedShownFor }
+        DispatchQueue.main.asyncAfter(deadline: .now() + shownFor) { [weak self] in
             guard self?.generation == shown else { return }
             NSAnimationContext.runAnimationGroup({ context in
                 context.duration = 0.25
@@ -110,6 +117,7 @@ struct KeystrokeView: View {
         case let .window(windowKey, _): windowKey.symbol
         case let .hyper(key): key
         case .settings: HyperKeyState.settingsKey
+        case .paused: ""
         }
     }
 
@@ -136,6 +144,8 @@ struct KeystrokeView: View {
             Text("⌃⌥⇧⌘\(key)")
         case .settings:
             Label("Settings", systemImage: "gearshape.fill")
+        case let .paused(appName):
+            Label("Paused by a password field" + (appName.map { " in \($0)" } ?? ""), systemImage: "pause.circle.fill")
         }
     }
 }

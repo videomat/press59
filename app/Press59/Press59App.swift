@@ -26,6 +26,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if store.keepsUsageStats { usage.record(keystroke) }
             if store.showsKeystrokes { keystrokeOverlay.show(keystroke) }
         }
+        // Always shown, unlike shortcuts: it's the only sign of why Caps Lock does nothing.
+        monitor.onPausedPress = { [weak self] appName in self?.keystrokeOverlay.show(.paused(appName: appName)) }
         monitor.start()
         // On first launch, offer shortcuts for the Dock apps, then explain how it works.
         // The guide also shows once to people updating from before it existed.
@@ -110,6 +112,21 @@ struct Press59App: App {
                 showMonth: appDelegate.showMonth
             )
         } label: {
+            MenuBarLabel(monitor: appDelegate.monitor)
+        }
+    }
+}
+
+/// The menu bar icon, which turns into a pause sign while no shortcut can work: the menu says why,
+/// but nobody opens it to find out.
+private struct MenuBarLabel: View {
+    @ObservedObject var monitor: HyperKeyMonitor
+
+    var body: some View {
+        if monitor.isPausedBySecureInput {
+            Image(systemName: "pause.circle")
+                .accessibilityLabel("Press59, paused")
+        } else {
             Image("MenuBarIcon")
                 .accessibilityLabel("Press59")
         }
@@ -127,6 +144,10 @@ private struct MenuContent: View {
     var body: some View {
         if !monitor.isTrusted {
             Text("Waiting for Accessibility access…")
+            Divider()
+        }
+        if monitor.isPausedBySecureInput {
+            Text(monitor.secureInputMessage)
             Divider()
         }
         // A pointer to the cheat sheet rather than a list of every shortcut, which would only grow.

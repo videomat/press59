@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import OSLog
 import ApplicationServices
 import IOKit.hidsystem
@@ -17,6 +18,16 @@ import IOKit.hidsystem
 final class HyperKeyMonitor: ObservableObject {
     @Published private(set) var isTrusted = AXIsProcessTrusted()
     @Published private(set) var isRunning = false
+    /// Set while an app holds secure keyboard input, e.g. with a password field in focus. macOS
+    /// then hides every key press from the event tap, so no shortcut works until the app lets go.
+    @Published private(set) var isPausedBySecureInput = false
+    /// The app holding secure input, if macOS says which. A password field in a browser
+    /// extension counts as the browser.
+    @Published private(set) var secureInputAppName: String?
+
+    var secureInputMessage: String {
+        "Paused: \(secureInputAppName ?? "a password field") is using secure keyboard input"
+    }
 
     private static let f18KeyCode: Int64 = 0x4F
     private static let hyperFlags: CGEventFlags = [.maskCommand, .maskControl, .maskAlternate, .maskShift]
@@ -30,11 +41,17 @@ final class HyperKeyMonitor: ObservableObject {
     var onHideCheatSheet: (() -> Void)?
     /// Called after each shortcut, to show it on screen and count it.
     var onShortcut: ((Keystroke) -> Void)?
+    /// Called when Caps Lock is pressed while secure input keeps its shortcuts from working.
+    var onPausedPress: ((_ appName: String?) -> Void)?
 
     private let store: BindingStore
     private var tap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
     private var trustTimer: Timer?
+    private var secureInputTimer: Timer?
+    /// Runs while paused. See `watchPausedPresses`.
+    private var pausedPressTimer: Timer?
+    private static let secureInputLog = Logger(subsystem: "win.press59.app", category: "SecureInput")
     private var cheatSheetTimer: Timer?
     /// Runs while Hyper is held, to notice a release the tap never saw. See `watchForMissedRelease`.
     private var releaseTimer: Timer?
@@ -80,6 +97,7 @@ final class HyperKeyMonitor: ObservableObject {
         setCapsLockRemapped(true)
         isRunning = true
         observeAppChanges()
+        watchSecureInput()
     }
 
     func stop() {
@@ -90,6 +108,12 @@ final class HyperKeyMonitor: ObservableObject {
         workspaceObservers = []
         trustTimer?.invalidate()
         trustTimer = nil
+        secureInputTimer?.invalidate()
+        secureInputTimer = nil
+        pausedPressTimer?.invalidate()
+        pausedPressTimer = nil
+        isPausedBySecureInput = false
+        secureInputAppName = nil
         if let tap {
             CGEvent.tapEnable(tap: tap, enable: false)
             CFMachPortInvalidate(tap)
@@ -155,6 +179,68 @@ final class HyperKeyMonitor: ObservableObject {
             self.isTrusted = true
             self.start()
         }
+    }
+
+    // MARK: - Secure input
+
+    /// macOS doesn't tell when secure input starts or ends, so ask every couple of seconds.
+    private func watchSecureInput() {
+        secureInputTimer?.invalidate()
+        let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in self?.checkSecureInput() }
+        timer.tolerance = 0.5
+        RunLoop.main.add(timer, forMode: .common)
+        secureInputTimer = timer
+        checkSecureInput()
+    }
+
+    private func checkSecureInput() {
+        let isOn = IsSecureEventInputEnabled()
+        let appName = isOn ? Self.secureInputAppName : nil
+        // Only on a change, so the menu and Settings aren't redrawn every two seconds.
+        if appName != secureInputAppName { secureInputAppName = appName }
+        guard isOn != isPausedBySecureInput else { return }
+        isPausedBySecureInput = isOn
+        watchPausedPresses(isOn)
+        Self.secureInputLog.notice("Secure input \(isOn ? "on: paused" : "off: resumed", privacy: .public), held by \(appName ?? "-", privacy: .public)")
+    }
+
+    /// The app holding secure input, which only the I/O Registry tells.
+    private static var secureInputAppName: String? {
+        let root = IORegistryGetRootEntry(kIOMainPortDefault)
+        guard root != 0 else { return nil }
+        defer { IOObjectRelease(root) }
+        guard let users = IORegistryEntryCreateCFProperty(root, "IOConsoleUsers" as CFString, kCFAllocatorDefault, 0)?
+            .takeRetainedValue() as? [[String: Any]],
+              let pid = users.lazy.compactMap({ $0["kCGSSessionSecureInputPID"] as? Int }).first else { return nil }
+        return NSRunningApplication(processIdentifier: pid_t(pid))?.localizedName
+    }
+
+    /// The tap sees no key while paused, and macOS doesn't tell whether F18 is down either. But
+    /// like every function key, F18 sets the Fn flag while it's held, and that still shows. So ask
+    /// often enough to catch a press, to say on screen why nothing happened.
+    private func watchPausedPresses(_ watches: Bool) {
+        pausedPressTimer?.invalidate()
+        pausedPressTimer = nil
+        guard watches else { return }
+        var wasDown = Self.isFunctionKeyPressed
+        let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in
+            let isDown = Self.isFunctionKeyPressed
+            if isDown && !wasDown {
+                Self.secureInputLog.notice("Caps Lock pressed while paused")
+                self?.onPausedPress?(self?.secureInputAppName)
+            }
+            wasDown = isDown
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        pausedPressTimer = timer
+    }
+
+    /// Whether a function key such as F18 is down, going by the Fn flag. Not the arrow keys, which
+    /// set it along with the keypad flag. The Fn (Globe) key and the other function keys can't be
+    /// told apart from F18 here, so they show the notice too.
+    private static var isFunctionKeyPressed: Bool {
+        let flags = CGEventSource.flagsState(.hidSystemState)
+        return flags.contains(.maskSecondaryFn) && !flags.contains(.maskNumericPad)
     }
 
     // MARK: - Caps Lock remapping

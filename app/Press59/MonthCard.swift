@@ -28,7 +28,7 @@ final class UsageStore: ObservableObject {
             event = .app(appURL)
         case .window: event = .windowMove
         case .hyper: event = .hyperKey
-        case .settings: return
+        case .settings, .paused: return
         }
         log.record(event, at: Date())
         guard let data = try? JSONEncoder().encode(log) else { return }

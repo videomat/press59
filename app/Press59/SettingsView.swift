@@ -66,6 +66,16 @@ struct ShortcutsSettingsView: View {
                     }
                 }
             }
+            if monitor.isPausedBySecureInput {
+                Section {
+                    LabeledContent {
+                        EmptyView()
+                    } label: {
+                        Label(monitor.secureInputMessage, systemImage: "pause.circle.fill")
+                        Text("macOS hides the keyboard from Press59 while a password field is in use. If it stays this way, click out of the field or reopen the app that has it.")
+                    }
+                }
+            }
 
             Section {
                 ForEach($store.bindings) { $binding in
